@@ -1,0 +1,9 @@
+node_modules
+data
+*.log
+.git
+.github
+test
+scripts
+README.md
+.DS_Store

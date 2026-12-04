@@ -1,0 +1,16 @@
+{
+  "name": "kid-sudoku",
+  "version": "1.0.0",
+  "description": "给一年级小朋友玩的数独：从 4x4 破冰到 9x9 挑战，按解题技巧分关卡",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js",
+    "bench": "node scripts/bench.js",
+    "icons": "node scripts/gen-icons.js"
+  }
+}

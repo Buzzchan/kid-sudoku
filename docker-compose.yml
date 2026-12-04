@@ -1,0 +1,14 @@
+services:
+  kid-sudoku:
+    image: ghcr.io/buzzchan/kid-sudoku:latest
+    container_name: kid-sudoku
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      # 进度文件存在这里，容器重建/升级都不会丢
+      - ./data:/data
+    environment:
+      - TZ=Asia/Shanghai
+      - PORT=8080
+      - DATA_DIR=/data
