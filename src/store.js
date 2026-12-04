@@ -18,6 +18,7 @@ const DEFAULT_STATE = {
   profile: {
     nickname: '小棋手',
     voice: true,
+    sound: true,
     createdAt: null,
   },
   /** 家长手动解锁到第几关（0 表示完全按进度自动解锁） */
@@ -158,6 +159,7 @@ export async function updateSettings(patch) {
     if (name) s.profile.nickname = name;
   }
   if (typeof patch.voice === 'boolean') s.profile.voice = patch.voice;
+  if (typeof patch.sound === 'boolean') s.profile.sound = patch.sound;
   if (patch.forceUnlock !== undefined) {
     const v = Number(patch.forceUnlock) || 0;
     s.forceUnlock = Math.max(0, Math.min(LEVELS.length, Math.floor(v)));
@@ -169,7 +171,12 @@ export async function updateSettings(patch) {
 /** 清空进度（家长操作） */
 export async function resetProgress() {
   const s = getState();
-  const keep = { nickname: s.profile.nickname, voice: s.profile.voice, createdAt: s.profile.createdAt };
+  const keep = {
+    nickname: s.profile.nickname,
+    voice: s.profile.voice,
+    sound: s.profile.sound,
+    createdAt: s.profile.createdAt,
+  };
   state = clone(DEFAULT_STATE);
   state.profile = keep;
   await persist();

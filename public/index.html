@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="数独乐园">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#FFF8E7">
+<meta name="theme-color" content="#FFF6E3">
 <title>数独乐园</title>
 <link rel="manifest" href="/manifest.json">
 <link rel="apple-touch-icon" href="/icons/icon-180.png">
@@ -19,13 +19,23 @@
 <!-- ───────────── 首页：关卡地图 ───────────── -->
 <section id="screen-home" class="screen active">
   <header class="home-header">
+    <div id="home-mascot" class="home-mascot" aria-hidden="true"></div>
     <div class="home-title">
       <h1 id="home-greeting">数独乐园</h1>
-      <p class="home-sub">选一关，开始吧</p>
+      <p id="home-sub" class="home-sub">选一关，开始吧</p>
     </div>
     <div class="home-stats">
-      <div class="stat-pill"><span class="stat-icon star"></span><span id="home-stars">0</span></div>
-      <div class="stat-pill"><span class="stat-icon sticker"></span><span id="home-stickers">0</span></div>
+      <div class="stat-pill" title="星星">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 L14.9 9 L22 9.6 L16.6 14.2 L18.2 21.2 L12 17.5 L5.8 21.2 L7.4 14.2 L2 9.6 L9.1 9 Z" fill="#F5B301" stroke="#C98F00" stroke-width="1.4" stroke-linejoin="round"/></svg>
+        <span id="home-stars">0</span>
+      </div>
+      <div class="stat-pill" title="贴纸">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 56 C10 40 6 26 14 16 C22 8 30 14 32 22 C34 14 42 8 50 16 C58 26 54 40 32 56 Z" fill="#E24B4A" stroke="#A32D2D" stroke-width="3" stroke-linejoin="round"/></svg>
+        <span id="home-stickers">0</span>
+      </div>
+      <button id="btn-sound" class="icon-btn" aria-label="声音开关" title="声音开关">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path class="sound-wave" d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path class="sound-wave" d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path class="sound-off" d="M17 9l5 6M22 9l-5 6" style="display:none"/></svg>
+      </button>
       <button id="btn-parent" class="icon-btn" aria-label="家长面板" title="家长面板">
         <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       </button>
@@ -44,7 +54,7 @@
 <section id="screen-play" class="screen">
   <header class="play-header">
     <button id="btn-back" class="icon-btn" aria-label="返回">
-      <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+      <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
     </button>
     <div class="play-title">
       <span id="play-level-name" class="play-level-name">L1</span>
@@ -56,6 +66,7 @@
   </header>
 
   <div id="teach-card" class="teach-card" hidden>
+    <div id="teach-mascot" class="teach-mascot" aria-hidden="true"></div>
     <div class="teach-body">
       <span class="teach-tag" id="teach-tag">新本领</span>
       <p id="teach-text"></p>
@@ -70,6 +81,7 @@
 
     <div class="side">
       <div id="bubble" class="bubble" hidden>
+        <div id="bubble-mascot" class="bubble-mascot" aria-hidden="true"></div>
         <p id="bubble-text"></p>
         <button id="btn-bubble-speak" class="bubble-speak" aria-label="朗读">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
@@ -103,6 +115,7 @@
 <!-- ───────────── 过关弹窗 ───────────── -->
 <div id="win-modal" class="modal" hidden>
   <div class="modal-card win-card">
+    <div id="win-mascot" class="win-mascot" aria-hidden="true"></div>
     <div id="win-stars" class="win-stars"></div>
     <h2 id="win-title">棒极了！</h2>
     <p id="win-sub" class="win-sub"></p>
@@ -113,6 +126,7 @@
     </div>
   </div>
 </div>
+<div id="confetti" class="confetti" aria-hidden="true"></div>
 
 <!-- ───────────── 家长面板 ───────────── -->
 <div id="parent-modal" class="modal" hidden>
@@ -123,6 +137,7 @@
 
     <!-- 门禁 -->
     <div id="parent-gate" class="parent-gate">
+      <div id="gate-mascot" class="gate-mascot" aria-hidden="true"></div>
       <h2>家长确认</h2>
       <p class="gate-sub">算一算就能进去</p>
       <p id="gate-question" class="gate-question">7 × 8 = ?</p>
@@ -167,6 +182,10 @@
         <label class="field field-row">
           <span>朗读提示</span>
           <input id="set-voice" type="checkbox">
+        </label>
+        <label class="field field-row">
+          <span>音效</span>
+          <input id="set-sound" type="checkbox">
         </label>
         <label class="field">
           <span>解锁到第几关（0 = 按进度自动）</span>

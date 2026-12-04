@@ -2,6 +2,7 @@
 import { LEVELS, puzzleConfig, STICKERS } from '/src/levels.js';
 import {
   geometry,
+  SPECS,
   generatePuzzle,
   humanSolve,
   conflictsWith,
@@ -11,6 +12,14 @@ import {
 import { buildHint, randomPraise } from '/src/hints.js';
 import { fetchState, submitGame, saveSettings, resetAll } from './js/api.js';
 import { speak, stopSpeaking, setVoiceEnabled, isSupported as voiceSupported } from './js/voice.js';
+import { owl, sticker as stickerArt, miniBoard, starSvg } from './js/art.js';
+import {
+  play as sfx,
+  setSoundEnabled,
+  soundEnabled,
+  unlockAudio,
+  isSupported as sfxSupported,
+} from './js/sfx.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -75,6 +84,39 @@ function newSeed() {
   return (Math.floor(Math.random() * 2147483647) + 1) | 0;
 }
 
+/** 换吉祥物表情 */
+function setMascot(id, mood) {
+  const el = $(id);
+  if (el) el.innerHTML = owl(mood);
+}
+
+/** 画彩带：过关时撒一把 */
+function burstConfetti(count = 46) {
+  const box = $('confetti');
+  if (!box) return;
+  box.textContent = '';
+  const colors = ['#F0902A', '#E24B4A', '#2E9E4F', '#378ADD', '#F5B301', '#D4537E', '#7F5AC8'];
+  for (let i = 0; i < count; i++) {
+    const p = document.createElement('i');
+    p.style.left = `${Math.random() * 100}%`;
+    p.style.background = colors[i % colors.length];
+    p.style.animationDuration = `${1.6 + Math.random() * 1.6}s`;
+    p.style.animationDelay = `${Math.random() * 0.5}s`;
+    p.style.transform = `rotate(${Math.floor(Math.random() * 360)}deg)`;
+    box.appendChild(p);
+  }
+  clearTimeout(burstConfetti.timer);
+  burstConfetti.timer = setTimeout(() => {
+    box.textContent = '';
+  }, 4200);
+}
+
+function clearConfetti() {
+  const box = $('confetti');
+  if (box) box.textContent = '';
+  clearTimeout(burstConfetti.timer);
+}
+
 // ───────────────────────── 首页 ─────────────────────────
 
 function fallbackView() {
@@ -103,35 +145,51 @@ function renderHome() {
   $('home-stars').textContent = v.totalStars;
   $('home-stickers').textContent = v.stickers.filter((s) => s.owned).length;
 
+  // 吉祥物和副标题随状态变化：今天玩过了就开心
+  setMascot('home-mascot', v.todayGames > 0 ? 'happy' : 'normal');
+  const nextLocked = v.levels.find((l) => !l.unlocked);
+  $('home-sub').textContent =
+    v.totalGames === 0
+      ? '选一关，开始吧'
+      : v.todayGames > 0
+        ? `今天已经玩了 ${v.todayGames} 局，真棒`
+        : nextLocked
+          ? `再玩几局，就能开新关卡`
+          : '全部关卡都开了，真厉害';
+
   const grid = $('level-grid');
   grid.textContent = '';
   for (const lv of v.levels) {
+    const level = LEVELS.find((l) => l.id === lv.id);
     const card = document.createElement('button');
     card.className = `level-card${lv.unlocked ? '' : ' locked'}`;
     card.disabled = !lv.unlocked;
     card.dataset.level = lv.id;
 
+    // 顶部：棋盘缩略图 + 名字
     const top = document.createElement('div');
     top.className = 'level-top';
+
+    const thumb = document.createElement('div');
+    thumb.className = 'level-thumb';
+    thumb.innerHTML = miniBoard(level.n, SPECS[level.n].bh, SPECS[level.n].bw);
+
+    const head = document.createElement('div');
+    head.className = 'level-head';
     const key = document.createElement('span');
     key.className = 'level-key';
     key.textContent = lv.key;
-    top.appendChild(key);
-    if (!lv.unlocked) {
-      const lock = document.createElement('span');
-      lock.className = 'level-lock';
-      lock.textContent = '未解锁';
-      top.appendChild(lock);
-    }
-
     const name = document.createElement('p');
     name.className = 'level-name';
     name.textContent = lv.name;
+    head.append(key, name);
+    top.append(thumb, head);
 
     const teach = document.createElement('p');
     teach.className = 'level-teach';
     teach.textContent = lv.unlocked ? lv.teach : '先过上一关';
 
+    // 底部：星星 + 进度条 / 解锁条件
     const foot = document.createElement('div');
     foot.className = 'level-foot';
     if (lv.unlocked) {
@@ -140,33 +198,53 @@ function renderHome() {
       const filled = lv.games ? Math.round(lv.avgStars) : 0;
       for (let i = 1; i <= 3; i++) {
         const s = document.createElement('span');
-        s.className = `mini-star${i <= filled ? ' on' : ''}`;
-        stars.appendChild(s);
+        s.innerHTML = starSvg(i <= filled);
+        stars.appendChild(s.firstChild);
       }
-      const info = document.createElement('span');
-      info.textContent = lv.games ? `已玩 ${lv.games} 局` : '还没玩过';
-      foot.append(stars, info);
+      foot.appendChild(stars);
+
+      // 进度条：这一关做满 N 局才能开下一关
+      const need = level.unlock;
+      if (need) {
+        const bar = document.createElement('div');
+        bar.className = 'level-progress';
+        const fill = document.createElement('div');
+        fill.className = 'level-progress-bar';
+        fill.style.width = `${Math.min(100, Math.round((lv.games / need.games) * 100))}%`;
+        bar.appendChild(fill);
+        const info = document.createElement('span');
+        info.textContent = lv.games >= need.games ? `已满 ${need.games} 局` : `${lv.games}/${need.games} 局`;
+        foot.append(bar, info);
+      } else {
+        const info = document.createElement('span');
+        info.textContent = lv.games ? `已玩 ${lv.games} 局` : '还没玩过';
+        foot.appendChild(info);
+      }
     } else {
+      const lock = document.createElement('span');
+      lock.className = 'level-lock';
+      lock.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`;
       const need = document.createElement('span');
       need.textContent = `上一关：${lv.needGames} 局且平均 ${lv.needStars} 星`;
-      foot.appendChild(need);
+      lock.appendChild(need);
+      foot.appendChild(lock);
     }
 
-    card.append(top, name, teach, foot);
+    card.append(top, teach, foot);
     card.addEventListener('click', () => startLevel(lv.id));
     grid.appendChild(card);
   }
 
+  // 贴纸墙：真插画
   const list = $('sticker-list');
   list.textContent = '';
   for (const st of v.stickers) {
     const chip = document.createElement('div');
     chip.className = `sticker-chip${st.owned ? ' owned' : ' not-owned'}`;
-    const dot = document.createElement('span');
-    dot.className = 'sticker-dot';
+    chip.innerHTML = stickerArt(st.id, st.owned);
     const label = document.createElement('span');
-    label.textContent = st.owned ? st.name : `${st.name}（${st.every} 局）`;
-    chip.append(dot, label);
+    label.textContent = st.owned ? st.name : `${st.every} 局解锁`;
+    chip.appendChild(label);
     list.appendChild(chip);
   }
 }
@@ -206,6 +284,10 @@ function startLevel(levelId) {
   $('bubble').hidden = true;
   $('btn-notes').hidden = !level.assist.notes;
   $('btn-notes').classList.remove('on');
+  // 没有"小字"按钮的关卡，工具栏按 3 列排，不然右边空一格
+  $('btn-notes').parentElement.style.gridTemplateColumns = `repeat(${level.assist.notes ? 4 : 3}, 1fr)`;
+  setMascot('teach-mascot', 'think');
+  sfx('tap');
 
   buildBoard();
   buildPad();
@@ -374,6 +456,7 @@ function updateProgress() {
 
 function selectCell(i) {
   if (app.finished) return;
+  if (app.selected !== i) sfx('tap');
   app.selected = i;
   renderBoard();
 }
@@ -459,7 +542,8 @@ function inputDigit(d) {
       const msg = clash.length
         ? `${unit}已经有 ${d} 了，换一个试试。`
         : `这里不是 ${d}，再想一想。`;
-      showBubble(msg, [i, ...clash], null);
+      sfx('wrong');
+      showBubble(msg, [i, ...clash], null, 'wow');
       speak(msg);
       return;
     }
@@ -468,6 +552,7 @@ function inputDigit(d) {
   pushHistory(i);
   app.grid[i] = d;
   delete app.notes[i];
+  sfx('correct');
   renderBoard();
   const el = cellEl(i);
   el.classList.add('pop');
@@ -490,6 +575,7 @@ function eraseCell() {
   app.grid[i] = 0;
   delete app.notes[i];
   app.wrongCells = [];
+  sfx('erase');
   renderBoard();
   updateProgress();
 }
@@ -507,6 +593,7 @@ function undo() {
   else delete app.notes[last.cell];
   app.wrongCells = [];
   app.selected = last.cell;
+  sfx('erase');
   renderBoard();
   updateProgress();
 }
@@ -519,10 +606,11 @@ function toggleNotes() {
 
 // ───────────────────────── 提示 ─────────────────────────
 
-function showBubble(text, cells = [], target = null) {
+function showBubble(text, cells = [], target = null, mood = 'think') {
   const bubble = $('bubble');
   $('bubble-text').textContent = text;
   bubble.hidden = false;
+  setMascot('bubble-mascot', mood);
   app.hintCells = cells;
   app.hintTarget = target;
   renderBoard();
@@ -560,7 +648,9 @@ function onHint() {
   app.hintState = { key, stage };
 
   const s = hint.stages[stage];
-  showBubble(s.text, s.cells, s.target);
+  sfx('hint');
+  // 前两档是"想一想"，最后一档才给答案，表情跟着变
+  showBubble(s.text, s.cells, s.target, stage === hint.stages.length - 1 ? 'happy' : 'think');
   speak(s.text);
   if (s.target !== null) {
     app.selected = s.target;
@@ -602,14 +692,20 @@ async function showWin(stars, seconds) {
   $('win-title').textContent = randomPraise();
   $('win-sub').textContent = `用了 ${formatSeconds(seconds)}，得到 ${stars} 颗星`;
   $('win-stickers').hidden = true;
+  $('win-stickers').textContent = '';
+  setMascot('win-mascot', 'happy');
+
   const starBox = $('win-stars');
   starBox.textContent = '';
   for (let i = 1; i <= 3; i++) {
     const s = document.createElement('div');
     s.className = `win-star${i <= stars ? ' on' : ''}`;
+    s.innerHTML = starSvg(i <= stars);
     starBox.appendChild(s);
   }
   $('win-modal').hidden = false;
+  burstConfetti();
+  sfx('win');
   speak($('win-title').textContent);
 
   // 记到后端
@@ -628,17 +724,19 @@ async function showWin(stars, seconds) {
     const freshLevel = app.view.levels.find((l) => l.unlocked && !before.has(l.id));
 
     if (newly.length) {
-      const names = newly
-        .map((id) => app.view.stickers.find((s) => s.id === id))
-        .filter(Boolean)
-        .map((s) => s.name)
-        .join('、');
+      const found = newly.map((id) => app.view.stickers.find((s) => s.id === id)).filter(Boolean);
       const box = $('win-stickers');
-      box.textContent = `得到新贴纸：${names}`;
+      box.textContent = '';
+      box.innerHTML = found.map((s) => stickerArt(s.id, true)).join('');
+      const text = document.createElement('span');
+      text.textContent = `得到新贴纸：${found.map((s) => s.name).join('、')}`;
+      box.appendChild(text);
       box.hidden = false;
+      setTimeout(() => sfx('sticker'), 600);
     }
     if (freshLevel) {
       $('win-sub').textContent = `解锁了新关卡：${freshLevel.name}`;
+      setTimeout(() => sfx('unlock'), 900);
     }
     renderHome();
   } catch (err) {
@@ -650,6 +748,7 @@ async function showWin(stars, seconds) {
 
 function closeWin() {
   $('win-modal').hidden = true;
+  clearConfetti();
 }
 
 // ───────────────────────── 家长面板 ─────────────────────────
@@ -734,8 +833,23 @@ function renderParent() {
   $('set-nickname').value = v.profile.nickname;
   $('set-voice').checked = !!v.profile.voice;
   $('set-voice').disabled = !voiceSupported();
+  $('set-sound').checked = v.profile.sound !== false;
+  $('set-sound').disabled = !sfxSupported();
   $('set-unlock').value = String(v.forceUnlock || 0);
   $('reset-confirm').hidden = true;
+}
+
+/** 首页声音开关的图标状态 */
+function renderSoundButton() {
+  const on = soundEnabled();
+  const btn = $('btn-sound');
+  btn.querySelectorAll('.sound-wave').forEach((el) => {
+    el.style.display = on ? '' : 'none';
+  });
+  btn.querySelectorAll('.sound-off').forEach((el) => {
+    el.style.display = on ? 'none' : '';
+  });
+  btn.setAttribute('aria-pressed', String(on));
 }
 
 /** 给家长的一句话诊断：指出该在哪一关多陪陪 */
@@ -775,12 +889,15 @@ async function saveSettingsFromPanel() {
   const patch = {
     nickname: $('set-nickname').value,
     voice: $('set-voice').checked,
+    sound: $('set-sound').checked,
     forceUnlock: Number($('set-unlock').value),
   };
   try {
     const res = await saveSettings(patch);
     app.view = res.view;
     setVoiceEnabled(app.view.profile.voice);
+    setSoundEnabled(app.view.profile.sound !== false);
+    renderSoundButton();
     renderHome();
     $('save-toast').hidden = false;
     setTimeout(() => {
@@ -807,6 +924,24 @@ async function doReset() {
 // ───────────────────────── 事件绑定 ─────────────────────────
 
 function bindEvents() {
+  // 浏览器要求先有用户手势才能出声：第一次点击时解锁
+  document.addEventListener('pointerdown', unlockAudio, { once: true });
+
+  $('btn-sound').addEventListener('click', async () => {
+    unlockAudio();
+    const next = !soundEnabled();
+    setSoundEnabled(next);
+    renderSoundButton();
+    if (next) sfx('tap');
+    // 记住这个偏好
+    try {
+      const res = await saveSettings({ sound: next });
+      app.view = res.view;
+    } catch {
+      /* 存不下也不影响本次使用 */
+    }
+  });
+
   $('btn-back').addEventListener('click', () => {
     showScreen('home');
     renderHome();
@@ -834,7 +969,10 @@ function bindEvents() {
     renderHome();
   });
 
-  $('btn-parent').addEventListener('click', openParent);
+  $('btn-parent').addEventListener('click', () => {
+    setMascot('gate-mascot', 'think');
+    openParent();
+  });
   $('btn-parent-close').addEventListener('click', () => {
     $('parent-modal').hidden = true;
   });
@@ -913,6 +1051,8 @@ async function boot() {
     showToast('连不上服务器，本次进度不会保存', 3000);
   }
   setVoiceEnabled(app.view.profile.voice);
+  setSoundEnabled(app.view.profile.sound !== false);
+  renderSoundButton();
   renderHome();
   showScreen('home');
 }
