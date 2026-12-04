@@ -21,9 +21,9 @@ curl -O https://raw.githubusercontent.com/Buzzchan/kid-sudoku/main/docker-compos
 docker compose up -d
 ```
 
-然后在平板浏览器打开 `http://<NAS 内网 IP>:8080`。
+然后在平板浏览器打开 `http://<NAS 内网 IP>:8001`。
 
-**换端口**：改 `docker-compose.yml` 里 `ports` 的左边那个数字，比如 `"9000:8080"`，然后 `docker compose up -d`。
+**换端口**：改 `docker-compose.yml` 里 `ports` 的左边那个数字，比如 `"9000:8080"`，然后 `docker compose up -d`。右边那个 8080 是容器内部端口，不要动。
 
 **升级**：`docker compose pull && docker compose up -d`。进度不会丢——存在 `./data` 目录里。
 
