@@ -136,9 +136,20 @@ button { font-family: inherit; color: inherit; cursor: pointer; }
 .stat-pill svg { width: 20px; height: 20px; }
 
 .level-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+
+/* 阶段分栏：16 关平铺一屏太乱，需要"现在在哪一段"的方位感 */
+.level-group { display: flex; flex-direction: column; gap: 12px; }
+.level-group-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.level-group-head h2 { margin: 0; font-size: 19px; font-weight: 700; }
+.level-group-head span { font-size: 14px; color: var(--ink-soft); }
+.level-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 18px;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 14px;
 }
 
 .level-card {
@@ -155,13 +166,26 @@ button { font-family: inherit; color: inherit; cursor: pointer; }
 }
 .level-card:not(.locked):active { transform: translateY(5px); box-shadow: 0 0 0 var(--edge); }
 .level-card:not(.locked):hover { border-color: var(--accent); }
-.level-card.locked { background: var(--bg-soft); border-style: dashed; box-shadow: none; }
-.level-card.locked .level-thumb { opacity: .45; filter: grayscale(1); }
+/* 锁定的卡片要安静：16 关里有 15 关是锁的，太抢眼会像一堵墙 */
+.level-card.locked {
+  background: transparent;
+  border-color: var(--line);
+  box-shadow: none;
+  opacity: .62;
+}
+.level-card.locked .level-thumb { opacity: .5; filter: grayscale(1); }
+/* 当前该玩的那一关：一眼能找到 */
+.level-card.current {
+  border-color: var(--accent);
+  box-shadow: 0 5px 0 var(--accent-deep), 0 0 0 4px rgba(240,144,42,.16);
+}
+.level-card.current .level-name { color: var(--accent-deep); }
 
 .level-top { display: flex; align-items: center; gap: 12px; }
-.level-thumb { width: 56px; height: 56px; flex: none; }
+.level-thumb { width: 52px; height: 52px; flex: none; }
 .level-thumb svg { width: 100%; height: 100%; display: block; }
 .level-head { flex: 1; min-width: 0; }
+.level-key-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .level-key {
   display: inline-block;
   font-size: 13px; font-weight: 700;
@@ -169,8 +193,15 @@ button { font-family: inherit; color: inherit; cursor: pointer; }
   background: var(--accent-soft); color: var(--accent-deep);
 }
 .level-card.locked .level-key { background: var(--line); color: var(--ink-faint); }
-.level-name { font-size: 20px; font-weight: 700; margin: 6px 0 0; }
+.level-new {
+  display: inline-block;
+  font-size: 12px; font-weight: 700;
+  padding: 3px 8px; border-radius: 999px;
+  background: var(--good); color: #fff;
+}
+.level-name { font-size: 19px; font-weight: 700; margin: 6px 0 0; }
 .level-teach { font-size: 15px; color: var(--ink-soft); margin: 0; line-height: 1.45; }
+.level-meta { font-size: 13px; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
 
 .level-foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; color: var(--ink-soft); }
 .level-stars { display: inline-flex; gap: 3px; }
@@ -520,7 +551,7 @@ button { font-family: inherit; color: inherit; cursor: pointer; }
   :root { --board-size: min(96vw, 44vh); }
   .pad-key { min-height: 48px; font-size: 21px; }
   .tool-btn { min-height: 56px; }
-  .level-grid { grid-template-columns: 1fr 1fr; }
+  .level-cards { grid-template-columns: 1fr 1fr; }
   .level-card { min-height: 150px; padding: 14px; }
   .level-name { font-size: 17px; }
   .level-thumb { width: 44px; height: 44px; }

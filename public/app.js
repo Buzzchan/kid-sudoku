@@ -1,5 +1,5 @@
 // 数独乐园 —— 前端主逻辑
-import { LEVELS, puzzleConfig, STICKERS } from '/src/levels.js';
+import { LEVELS, GROUPS, puzzleConfig, STICKERS } from '/src/levels.js';
 import {
   geometry,
   SPECS,
@@ -128,7 +128,7 @@ function fallbackView() {
       const prev = LEVELS.find((x) => x.id === l.id - 1);
       const need = prev && prev.unlock ? prev.unlock : null;
       return {
-        id: l.id, key: l.key, name: l.name, n: l.n, teach: l.teach,
+        id: l.id, key: l.key, group: l.group, name: l.name, n: l.n, teach: l.teach,
         unlocked: l.id === 1, games: 0, stars: 0, avgStars: 0,
         avgSeconds: 0, avgHints: 0, avgMistakes: 0, bestSeconds: null,
         needGames: need ? need.games : 0, needStars: need ? need.avgStars : 0,
@@ -159,80 +159,137 @@ function renderHome() {
 
   const grid = $('level-grid');
   grid.textContent = '';
-  for (const lv of v.levels) {
-    const level = LEVELS.find((l) => l.id === lv.id);
-    const card = document.createElement('button');
-    card.className = `level-card${lv.unlocked ? '' : ' locked'}`;
-    card.disabled = !lv.unlocked;
-    card.dataset.level = lv.id;
 
-    // 顶部：棋盘缩略图 + 名字
-    const top = document.createElement('div');
-    top.className = 'level-top';
+  // 当前该玩哪一关：已解锁里"还没做满局数"的第一关；都做满了就是最后一关
+  const unlockedLevels = v.levels.filter((l) => l.unlocked);
+  const stillWorking = unlockedLevels.find((l) => {
+    const cfg = LEVELS.find((x) => x.id === l.id);
+    return cfg.unlock && l.games < cfg.unlock.games;
+  });
+  const currentId = (stillWorking || unlockedLevels[unlockedLevels.length - 1] || v.levels[0]).id;
 
-    const thumb = document.createElement('div');
-    thumb.className = 'level-thumb';
-    thumb.innerHTML = miniBoard(level.n, SPECS[level.n].bh, SPECS[level.n].bw);
+  // 按阶段分栏：16 关平铺一屏太乱，孩子需要"现在在哪一段"的方位感
+  for (const group of GROUPS) {
+    const inGroup = v.levels.filter((l) => l.group === group.key);
+    if (!inGroup.length) continue;
+
+    const section = document.createElement('section');
+    section.className = 'level-group';
 
     const head = document.createElement('div');
-    head.className = 'level-head';
-    const key = document.createElement('span');
-    key.className = 'level-key';
-    key.textContent = lv.key;
-    const name = document.createElement('p');
-    name.className = 'level-name';
-    name.textContent = lv.name;
-    head.append(key, name);
-    top.append(thumb, head);
+    head.className = 'level-group-head';
+    const title = document.createElement('h2');
+    title.textContent = group.title;
+    const sub = document.createElement('span');
+    sub.textContent = group.sub;
+    head.append(title, sub);
+    section.appendChild(head);
 
-    const teach = document.createElement('p');
-    teach.className = 'level-teach';
-    teach.textContent = lv.unlocked ? lv.teach : '先过上一关';
+    const cards = document.createElement('div');
+    cards.className = 'level-cards';
 
-    // 底部：星星 + 进度条 / 解锁条件
-    const foot = document.createElement('div');
-    foot.className = 'level-foot';
-    if (lv.unlocked) {
-      const stars = document.createElement('span');
-      stars.className = 'level-stars';
-      const filled = lv.games ? Math.round(lv.avgStars) : 0;
-      for (let i = 1; i <= 3; i++) {
-        const s = document.createElement('span');
-        s.innerHTML = starSvg(i <= filled);
-        stars.appendChild(s.firstChild);
+    for (const lv of inGroup) {
+      const level = LEVELS.find((l) => l.id === lv.id);
+      const card = document.createElement('button');
+      card.className = `level-card${lv.unlocked ? '' : ' locked'}${lv.id === currentId ? ' current' : ''}`;
+      card.disabled = !lv.unlocked;
+      card.dataset.level = lv.id;
+
+      // 顶部：棋盘缩略图 + 名字
+      const top = document.createElement('div');
+      top.className = 'level-top';
+
+      const thumb = document.createElement('div');
+      thumb.className = 'level-thumb';
+      thumb.innerHTML = miniBoard(level.n, SPECS[level.n].bh, SPECS[level.n].bw);
+
+      const headBox = document.createElement('div');
+      headBox.className = 'level-head';
+      const keyRow = document.createElement('div');
+      keyRow.className = 'level-key-row';
+      const key = document.createElement('span');
+      key.className = 'level-key';
+      key.textContent = lv.key;
+      keyRow.appendChild(key);
+      if (level.isNew && lv.unlocked) {
+        const badge = document.createElement('span');
+        badge.className = 'level-new';
+        badge.textContent = '新本领';
+        keyRow.appendChild(badge);
       }
-      foot.appendChild(stars);
+      const name = document.createElement('p');
+      name.className = 'level-name';
+      name.textContent = lv.name;
+      headBox.append(keyRow, name);
+      top.append(thumb, headBox);
 
-      // 进度条：这一关做满 N 局才能开下一关
-      const need = level.unlock;
-      if (need) {
-        const bar = document.createElement('div');
-        bar.className = 'level-progress';
-        const fill = document.createElement('div');
-        fill.className = 'level-progress-bar';
-        fill.style.width = `${Math.min(100, Math.round((lv.games / need.games) * 100))}%`;
-        bar.appendChild(fill);
-        const info = document.createElement('span');
-        info.textContent = lv.games >= need.games ? `已满 ${need.games} 局` : `${lv.games}/${need.games} 局`;
-        foot.append(bar, info);
+      const teach = document.createElement('p');
+      teach.className = 'level-teach';
+      teach.textContent = lv.unlocked ? lv.teach : '先过上一关';
+
+      // 底部：星星 + 进度条 / 解锁条件
+      const foot = document.createElement('div');
+      foot.className = 'level-foot';
+      if (lv.unlocked) {
+        const stars = document.createElement('span');
+        stars.className = 'level-stars';
+        const filled = lv.games ? Math.round(lv.avgStars) : 0;
+        for (let i = 1; i <= 3; i++) {
+          const s = document.createElement('span');
+          s.innerHTML = starSvg(i <= filled);
+          stars.appendChild(s.firstChild);
+        }
+        foot.appendChild(stars);
+
+        // 进度条：这一关做满 N 局才能开下一关
+        const need = level.unlock;
+        if (need) {
+          const bar = document.createElement('div');
+          bar.className = 'level-progress';
+          const fill = document.createElement('div');
+          fill.className = 'level-progress-bar';
+          fill.style.width = `${Math.min(100, Math.round((lv.games / need.games) * 100))}%`;
+          bar.appendChild(fill);
+          const info = document.createElement('span');
+          info.textContent = lv.games >= need.games ? `已满 ${need.games} 局` : `${lv.games}/${need.games} 局`;
+          foot.append(bar, info);
+        } else {
+          const info = document.createElement('span');
+          info.textContent = lv.games ? `已玩 ${lv.games} 局` : '还没玩过';
+          foot.appendChild(info);
+        }
       } else {
-        const info = document.createElement('span');
-        info.textContent = lv.games ? `已玩 ${lv.games} 局` : '还没玩过';
-        foot.appendChild(info);
+        const lock = document.createElement('span');
+        lock.className = 'level-lock';
+        lock.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`;
+        const need = document.createElement('span');
+        need.textContent = `上一关：${lv.needGames} 局且平均 ${lv.needStars} 星`;
+        lock.appendChild(need);
+        foot.appendChild(lock);
       }
-    } else {
-      const lock = document.createElement('span');
-      lock.className = 'level-lock';
-      lock.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`;
-      const need = document.createElement('span');
-      need.textContent = `上一关：${lv.needGames} 局且平均 ${lv.needStars} 星`;
-      lock.appendChild(need);
-      foot.appendChild(lock);
+
+      // 难度标签：空格数
+      const meta = document.createElement('div');
+      meta.className = 'level-meta';
+      meta.textContent = `空格 ${level.maxBlanks} · ${level.n}×${level.n}`;
+
+      card.append(top, teach, meta, foot);
+      card.addEventListener('click', () => startLevel(lv.id));
+      cards.appendChild(card);
     }
 
-    card.append(top, teach, foot);
-    card.addEventListener('click', () => startLevel(lv.id));
-    grid.appendChild(card);
+    section.appendChild(cards);
+    grid.appendChild(section);
+  }
+
+  // 回到首页时滚到当前关，免得她在一堆锁着的关卡里找
+  const cur = grid.querySelector('.level-card.current');
+  if (cur) {
+    try {
+      cur.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    } catch {
+      /* 老浏览器不支持 instant，忽略 */
+    }
   }
 
   // 贴纸墙：真插画

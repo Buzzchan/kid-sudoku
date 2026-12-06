@@ -14,7 +14,7 @@ const store = await import('../src/store.js');
 test('初始状态：第 1 关解锁，其余锁住', async () => {
   await store.loadState();
   const view = store.buildView();
-  assert.equal(view.levels.length, 6);
+  assert.equal(view.levels.length, 16);
   assert.equal(view.levels[0].unlocked, true);
   assert.equal(view.levels[1].unlocked, false);
   assert.equal(view.profile.nickname, '小棋手');
@@ -35,23 +35,23 @@ test('记录一局后统计正确', async () => {
 });
 
 test('达到局数与星级才解锁下一关', async () => {
-  // L1 需要 5 局且平均 2 星
-  for (let i = 0; i < 3; i++) {
+  await store.resetProgress();
+  // L1 需要 3 局且平均 2 星
+  for (let i = 0; i < 2; i++) {
     await store.recordGame({ levelKey: 'L1', seed: i, seconds: 50, hints: 1, mistakes: 0, stars: 3 });
   }
-  assert.equal(store.buildView().levels[1].unlocked, false, '4 局还不该解锁');
+  assert.equal(store.buildView().levels[1].unlocked, false, '2 局还不该解锁');
 
   await store.recordGame({ levelKey: 'L1', seed: 99, seconds: 50, hints: 0, mistakes: 0, stars: 3 });
   const view = store.buildView();
-  assert.equal(view.levels[0].games, 5);
-  assert.equal(view.levels[1].unlocked, true, '5 局平均 3 星应该解锁 L2');
+  assert.equal(view.levels[0].games, 3);
+  assert.equal(view.levels[1].unlocked, true, '3 局平均 3 星应该解锁 L2');
   assert.equal(view.levels[2].unlocked, false);
 });
 
 test('星级不够则不解锁', async () => {
-  // 再开一个干净状态验证
   await store.resetProgress();
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 3; i++) {
     await store.recordGame({ levelKey: 'L1', seed: i, seconds: 50, hints: 5, mistakes: 5, stars: 1 });
   }
   const view = store.buildView();
@@ -60,12 +60,12 @@ test('星级不够则不解锁', async () => {
 });
 
 test('家长强制解锁', async () => {
-  await store.updateSettings({ forceUnlock: 4 });
+  await store.updateSettings({ forceUnlock: 12 });
   const view = store.buildView();
-  assert.equal(view.levels[3].unlocked, true);
-  assert.equal(view.levels[4].unlocked, false);
+  assert.equal(view.levels[11].unlocked, true, '第 12 关应被强制解锁');
+  assert.equal(view.levels[12].unlocked, false, '第 13 关不应解锁');
   await store.updateSettings({ forceUnlock: 0 });
-  assert.equal(store.buildView().levels[3].unlocked, false);
+  assert.equal(store.buildView().levels[11].unlocked, false);
 });
 
 test('贴纸按累计局数解锁', async () => {
@@ -75,14 +75,25 @@ test('贴纸按累计局数解锁', async () => {
     const r = await store.recordGame({ levelKey: 'L1', seed: i, seconds: 30, hints: 0, mistakes: 0, stars: 3 });
     seen.push(...r.newStickers);
   }
-  // every: 2,4,6,9,12 → 12 局应得 5 枚
-  assert.equal(seen.length, 5);
+  // 门槛 3 / 6 / 10 → 12 局应得 3 枚
+  assert.equal(seen.length, 3);
   const view = store.buildView();
-  assert.equal(view.stickers.filter((s) => s.owned).length, 5);
+  assert.equal(view.stickers.filter((s) => s.owned).length, 3);
   assert.equal(view.stickers.find((s) => s.id === 'star').owned, true);
-  assert.equal(view.stickers.find((s) => s.id === 'sun').owned, true);
-  assert.equal(view.stickers.find((s) => s.id === 'moon').owned, true);
-  assert.equal(view.stickers.find((s) => s.id === 'flower').owned, false);
+  assert.equal(view.stickers.find((s) => s.id === 'rocket').owned, true);
+  assert.equal(view.stickers.find((s) => s.id === 'fish').owned, true);
+  assert.equal(view.stickers.find((s) => s.id === 'sun').owned, false);
+});
+
+test('解锁条件取自上一关（不是自己）', async () => {
+  // 只读配置，不动进度，避免影响后面的落盘断言
+  const view = store.buildView();
+  // L2 的解锁条件应来自 L1.unlock
+  assert.equal(view.levels[1].needGames, 3);
+  assert.equal(view.levels[1].needStars, 2);
+  // 最后一关没有下一关，但它的"解锁条件"仍来自 L15
+  const last = view.levels[view.levels.length - 1];
+  assert.equal(last.needGames, 3);
 });
 
 test('设置：昵称、朗读开关', async () => {
@@ -121,7 +132,7 @@ test('损坏的进度文件不会导致崩溃，且留备份', async () => {
   `;
   const { stdout } = await run(process.execPath, ['--input-type=module', '-e', script]);
   const out = JSON.parse(stdout.trim());
-  assert.equal(out.levels, 6);
+  assert.equal(out.levels, 16);
   assert.equal(out.games, 0);
   const files = await readdir(dir2);
   assert.ok(files.some((f) => f.includes('.corrupt-')), '应该留一份损坏文件的备份');

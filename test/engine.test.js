@@ -14,7 +14,7 @@ import {
   isComplete,
   candidatesOf,
 } from '../src/engine.js';
-import { LEVELS, puzzleConfig } from '../src/levels.js';
+import { LEVELS, GROUPS, puzzleConfig } from '../src/levels.js';
 
 test('终盘合法：每行每列每宫都不重复', () => {
   for (const n of [4, 6, 9]) {
@@ -74,16 +74,68 @@ test('关卡要求：minTier 真的逼出了新技巧', () => {
       total++;
       if (!p.relaxed && p.maxTierUsed >= level.minTier) satisfied++;
       // 关键：必须"用更低的技巧解不出来"，才说明新技巧是必要的
-      if (level.minTier > 1) {
+      // （退化的题不参与这条断言，它本来就没达到要求）
+      if (level.minTier > 1 && !p.relaxed) {
         const lower = humanSolve(p.puzzle, level.n, level.minTier - 1);
         assert.equal(lower.solved, false, `${level.key} seed=${seed} 用更低技巧也能解，新技巧不是必需的`);
       }
     }
     stats[level.key] = `${satisfied}/${total}`;
     // 允许极个别种子退而求其次，但绝大多数必须达标
-    assert.ok(satisfied / total >= 0.7, `${level.key} 只有 ${satisfied}/${total} 达标`);
+    assert.ok(satisfied / total >= 0.9, `${level.key} 只有 ${satisfied}/${total} 达标`);
   }
   console.log('  minTier 达标率:', stats);
+});
+
+test('难度阶梯单调递增：同尺寸内空格不减、技巧档位不减', () => {
+  // 这是"循序渐进"的硬约束：任何一关都不该比上一关更简单
+  for (const g of GROUPS) {
+    const inGroup = LEVELS.filter((l) => l.group === g.key);
+    assert.ok(inGroup.length >= 4, `${g.key} 至少要有 4 关，实际 ${inGroup.length}`);
+    for (let i = 1; i < inGroup.length; i++) {
+      const prev = inGroup[i - 1];
+      const cur = inGroup[i];
+      assert.ok(
+        cur.maxBlanks >= prev.maxBlanks,
+        `${cur.key} 的空格上限(${cur.maxBlanks}) 不该小于 ${prev.key}(${prev.maxBlanks})`,
+      );
+      assert.ok(
+        cur.maxTier >= prev.maxTier,
+        `${cur.key} 允许的技巧(${cur.maxTier}) 不该低于 ${prev.key}(${prev.maxTier})`,
+      );
+    }
+  }
+  // 三个阶段的尺寸必须递增
+  const sizes = GROUPS.map((g) => LEVELS.find((l) => l.group === g.key).n);
+  for (let i = 1; i < sizes.length; i++) assert.ok(sizes[i] > sizes[i - 1], '阶段尺寸应递增');
+  // 关卡 id 连续，且每关都能找到前一关
+  LEVELS.forEach((l, i) => assert.equal(l.id, i + 1, `${l.key} 的 id 应为 ${i + 1}`));
+});
+
+test('辅助逐步撤除：越往后开着的辅助越少', () => {
+  const count = (a) => (a.peers ? 1 : 0) + (a.sameDigit ? 1 : 0) + (a.instantCheck ? 1 : 0);
+  const first = count(LEVELS[0].assist);
+  const last = count(LEVELS[LEVELS.length - 1].assist);
+  assert.equal(first, 3, '第一关应该三项辅助全开');
+  assert.equal(last, 0, '最后一关应该全部关掉');
+  // 辅助数量整体不增加（允许持平）
+  for (let i = 1; i < LEVELS.length; i++) {
+    assert.ok(
+      count(LEVELS[i].assist) <= count(LEVELS[i - 1].assist),
+      `${LEVELS[i].key} 的辅助不该比 ${LEVELS[i - 1].key} 多`,
+    );
+  }
+});
+
+test('每一关都有解锁条件（最后一关除外），且门槛合理', () => {
+  for (const l of LEVELS) {
+    if (l.id === LEVELS.length) {
+      assert.equal(l.unlock, null, '最后一关不需要解锁条件');
+    } else {
+      assert.ok(l.unlock && l.unlock.games >= 2 && l.unlock.games <= 5, `${l.key} 解锁门槛应在 2~5 局`);
+      assert.ok(l.unlock.avgStars >= 1 && l.unlock.avgStars <= 3, `${l.key} 星级门槛应在 1~3`);
+    }
+  }
 });
 
 test('空格数量落在关卡区间内', () => {

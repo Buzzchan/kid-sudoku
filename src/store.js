@@ -194,6 +194,7 @@ export function buildView() {
     return {
       id: l.id,
       key: l.key,
+      group: l.group,
       name: l.name,
       n: l.n,
       teach: l.teach,
